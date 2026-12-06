@@ -45,6 +45,30 @@ class StaleRulingVersionError(RuntimeError):
         )
 
 
+class RulingAlreadyAbolishedError(RuntimeError):
+    """目标预裁定已处于废止态，拒绝对其再次执行废止（已废止裁定再废）。"""
+
+    def __init__(self, ruling_id: str, abolished_at: str | None) -> None:
+        self.ruling_id = ruling_id
+        self.abolished_at = abolished_at
+        super().__init__(
+            f"ruling {ruling_id} is already abolished at {abolished_at};"
+            " re-abolish is rejected (use the active successor chain instead)"
+        )
+
+
+class RecomputeRejectedError(RuntimeError):
+    """对已废止裁定或延展窗口已过期裁定发起重算时拒绝重算。"""
+
+    def __init__(self, ruling_id: str, reason_code: str, detail: str,
+                 active_successor_id: str | None = None) -> None:
+        self.ruling_id = ruling_id
+        self.reason_code = reason_code
+        self.detail = detail
+        self.active_successor_id = active_successor_id
+        super().__init__(f"recompute rejected for {ruling_id}: {reason_code} ({detail})")
+
+
 class RulingNotFoundError(KeyError):
     """目标预裁定记录不存在。"""
 

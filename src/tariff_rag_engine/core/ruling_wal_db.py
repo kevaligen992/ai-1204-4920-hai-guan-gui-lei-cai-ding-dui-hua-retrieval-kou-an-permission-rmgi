@@ -162,6 +162,16 @@ def load_engine_policy(policy_path: Path | str | None = None) -> dict[str, Any]:
             "min_evidence_overlap": 0.22,
             "require_zero_abolished_citations": True,
         },
+        "conflict": {
+            "policy_version": "conflict-caliber-v1",
+            "challenger_min_term_overlap": 0.25,
+            "challenger_min_lexical_score": 1.0,
+            "explicit_named_always_competitive": True,
+            "decisive_overlap_gap": 0.10,
+            "decisive_lex_ratio": 1.6,
+            "disclosure_min_confidence": 0.55,
+            "escalate_on_operative_shift": True,
+        },
         "ledger": {"signature_algo": "sha256", "atomic_export": True},
     }
 

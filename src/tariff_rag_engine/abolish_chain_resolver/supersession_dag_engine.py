@@ -10,6 +10,7 @@ from typing import Iterable
 from tariff_rag_engine.abolish_chain_resolver.contracts import (
     CustomsRulingRecord,
     EffectiveWindowOverlapError,
+    RulingAlreadyAbolishedError,
     RulingLifecycleStatus,
     RulingNotFoundError,
     StaleRulingVersionError,
@@ -120,13 +121,16 @@ class SupersessionWalRepository:
         conn: sqlite3.Connection,
         record: CustomsRulingRecord,
     ) -> None:
+        # 时段冲突以「同归类家族 + 同口岸范围」为互斥域：不同口岸关区的同系并行预裁定
+        # （如 SH-2200 与 SZ-5300 各自发布的同系列裁定）即使生效窗正交叠也互不视作时段冲突；
+        # 同为 GLOBAL 全国范围或同一口岸范围的同家族裁定仍执行半开窗互斥（INV-03 收窄口径）。
         rows = conn.execute(
             """
-            SELECT ruling_id, effective_from, effective_until, status
+            SELECT ruling_id, effective_from, effective_until, status, port_scope
             FROM customs_rulings
-            WHERE ruling_family_key = ? AND ruling_id != ?
+            WHERE ruling_family_key = ? AND port_scope = ? AND ruling_id != ?
             """,
-            (record.ruling_family_key, record.ruling_id),
+            (record.ruling_family_key, record.port_scope, record.ruling_id),
         ).fetchall()
         for row in rows:
             if half_open_intervals_overlap(
@@ -310,6 +314,11 @@ class SupersessionWalRepository:
             current = self._row_to_record(row)
             if current.version != expected_version:
                 raise StaleRulingVersionError(ruling_id, expected_version, current.version)
+
+            # 已废止裁定再废直接拒绝：版本校验通过后、任何状态改写前拦截，
+            # 避免对 ABOLISHED 记录重复收口窗口或产生并发废止混入链指纹。
+            if current.status == RulingLifecycleStatus.ABOLISHED or current.abolished_at is not None:
+                raise RulingAlreadyAbolishedError(ruling_id, current.abolished_at)
 
             if parse_iso_utc(abolished_at) <= parse_iso_utc(current.effective_from):
                 raise ValueError("abolished_at must be strictly after effective_from")

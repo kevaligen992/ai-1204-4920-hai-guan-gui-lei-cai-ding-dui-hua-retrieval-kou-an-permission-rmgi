@@ -34,6 +34,8 @@ def compute_reply_signature(slip_payload: dict[str, Any]) -> str:
         "decision_status": slip_payload["decision_status"],
         "resolved_hs_code": slip_payload["resolved_hs_code"],
         "primary_ruling_id": slip_payload["primary_ruling_id"],
+        "reply_caliber": slip_payload.get("reply_caliber"),
+        "conflict_adjudication": slip_payload.get("conflict_adjudication", {}),
         "acl_epoch_digest": slip_payload["acl_epoch_digest"],
         "chain_version_digest": slip_payload["chain_version_digest"],
         "verified_citations": slip_payload["verified_citations"],
@@ -159,6 +161,8 @@ class ReplyLedgerWalStore:
             zero_unauthorized_leakage=slip.zero_unauthorized_leakage,
             verified_citations=slip.verified_citations,
             blocked_citations=slip.blocked_citations,
+            reply_caliber=slip.reply_caliber,
+            conflict_adjudication=dict(slip.conflict_adjudication),
             reply_signature=signature,
             created_at=created_at,
         )
@@ -237,6 +241,8 @@ class ReplyLedgerWalStore:
             zero_unauthorized_leakage=bool(data["zero_unauthorized_leakage"]),
             verified_citations=tuple(data.get("verified_citations", ())),
             blocked_citations=tuple(data.get("blocked_citations", ())),
+            reply_caliber=data.get("reply_caliber"),
+            conflict_adjudication=dict(data.get("conflict_adjudication", {})),
             reply_signature=str(data.get("reply_signature", "")),
             created_at=str(data.get("created_at", "")),
         )

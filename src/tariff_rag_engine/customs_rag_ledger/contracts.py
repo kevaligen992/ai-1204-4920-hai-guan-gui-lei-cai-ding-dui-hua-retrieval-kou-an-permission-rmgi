@@ -22,10 +22,16 @@ class ConsultationRequest:
     top_k: int = 5
     lexical_scale: float = 1.0
     semantic_scale: float = 1.0
+    # 并发到达的废止事件批次（仅做点-in-time 审计隔离，不直接混入答复）
+    concurrent_abolition_events: tuple[dict[str, Any], ...] = field(default_factory=tuple)
+    # 需要重算准入守卫的预裁定编号（已废止再废/延展过期将拒绝重算）
+    recompute_target_ruling_ids: tuple[str, ...] = field(default_factory=tuple)
 
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)
         payload["turns"] = list(self.turns)
+        payload["concurrent_abolition_events"] = list(self.concurrent_abolition_events)
+        payload["recompute_target_ruling_ids"] = list(self.recompute_target_ruling_ids)
         return payload
 
 
@@ -55,6 +61,8 @@ class TariffReplySlip:
     zero_unauthorized_leakage: bool
     verified_citations: tuple[dict[str, Any], ...] = field(default_factory=tuple)
     blocked_citations: tuple[dict[str, Any], ...] = field(default_factory=tuple)
+    reply_caliber: str | None = None
+    conflict_adjudication: dict[str, Any] = field(default_factory=dict)
     reply_signature: str = ""
     created_at: str = ""
 
@@ -82,6 +90,8 @@ class TariffReplySlip:
             "zero_unauthorized_leakage": self.zero_unauthorized_leakage,
             "verified_citations": list(self.verified_citations),
             "blocked_citations": list(self.blocked_citations),
+            "reply_caliber": self.reply_caliber,
+            "conflict_adjudication": dict(self.conflict_adjudication),
             "reply_signature": self.reply_signature,
             "created_at": self.created_at,
         }

@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 
 from tariff_rag_engine.abolish_chain_resolver.contracts import (
     EffectiveWindowOverlapError,
+    RulingAlreadyAbolishedError,
     RulingNotFoundError,
     StaleRulingVersionError,
     SupersessionCycleError,
@@ -32,6 +33,7 @@ ROUTE_TABLE: tuple[dict[str, str], ...] = (
     {"method": "GET", "path": "/api/ledger", "summary": "查询已落盘归类答复台账记录"},
     {"method": "POST", "path": "/api/ledger/export", "summary": "原子导出归类答复台账 JSON"},
     {"method": "POST", "path": "/api/diagnostics/degraded", "summary": "执行 8 类边界退化与陷阱拦截自检"},
+    {"method": "POST", "path": "/api/diagnostics/conflict-caliber", "summary": "执行多税号冲突与局部点名废止答复口径裁定套件"},
 )
 
 
@@ -125,6 +127,8 @@ class TariffApiRouter:
                 )
             except RulingNotFoundError as exc:
                 return (HTTPStatus.NOT_FOUND, {"error": type(exc).__name__, "detail": str(exc)})
+            except RulingAlreadyAbolishedError as exc:
+                return (HTTPStatus.CONFLICT, {"error": type(exc).__name__, "detail": str(exc)})
             except (
                 SupersessionCycleError,
                 EffectiveWindowOverlapError,
@@ -183,6 +187,10 @@ class TariffApiRouter:
         if verb == "POST" and path == "/api/diagnostics/degraded":
             diagnostics = self.service.run_degraded_diagnostics(self.sample_dir)
             return (HTTPStatus.OK, {"diagnostics": diagnostics})
+
+        if verb == "POST" and path == "/api/diagnostics/conflict-caliber":
+            report = self.service.run_conflict_caliber_diagnostics(self.sample_dir)
+            return (HTTPStatus.OK, {"conflict_caliber": report})
 
         return (HTTPStatus.NOT_FOUND, {"error": "NotFound", "path": path, "method": verb})
 

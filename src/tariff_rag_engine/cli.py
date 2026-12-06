@@ -11,6 +11,7 @@ from typing import Any, Sequence
 
 from tariff_rag_engine.abolish_chain_resolver.contracts import (
     EffectiveWindowOverlapError,
+    RulingAlreadyAbolishedError,
     RulingNotFoundError,
     StaleRulingVersionError,
     SupersessionCycleError,
@@ -127,10 +128,24 @@ def run_abolish_command(args: argparse.Namespace, sample_dir: Path) -> dict[str,
         SupersessionCycleError,
         EffectiveWindowOverlapError,
         StaleRulingVersionError,
+        RulingAlreadyAbolishedError,
         RulingNotFoundError,
         ValueError,
     ) as exc:
         return {"mode": "abolish", "ok": False, "error": type(exc).__name__, "detail": str(exc)}
+
+
+def run_conflict_caliber_command(db_path: Path | None, sample_dir: Path) -> dict[str, Any]:
+    """运行多税号冲突与局部点名废止答复口径裁定套件。"""
+    if db_path is None:
+        with tempfile.TemporaryDirectory(prefix="tariff_conflict_") as tmp:
+            service = CustomsRagLedgerService(db_path=Path(tmp) / "conflict_caliber.sqlite3")
+            report = service.run_conflict_caliber_diagnostics(sample_dir)
+            return {"mode": "conflict_caliber", "report": report}
+    service = CustomsRagLedgerService(db_path=db_path)
+    _ensure_seeded(service, sample_dir)
+    report = service.run_conflict_caliber_diagnostics(sample_dir)
+    return {"mode": "conflict_caliber", "report": report}
 
 
 def run_consult_command(args: argparse.Namespace, sample_dir: Path) -> dict[str, Any]:
@@ -187,6 +202,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_deg = sub.add_parser("degraded", help="运行 8 类边界与退化陷阱诊断")
     p_deg.add_argument("--db", type=Path, default=None, help="可选 SQLite WAL 路径")
 
+    p_cc = sub.add_parser(
+        "conflict-caliber",
+        help="运行多税号冲突/局部点名废止答复口径裁定套件（跨口岸同系、差异披露、转复核、重算拒绝、并发隔离）",
+    )
+    p_cc.add_argument("--db", type=Path, default=None, help="可选 SQLite WAL 路径（诊断内部使用隔离临时库）")
+
     p_ab = sub.add_parser("abolish", help="按乐观锁版本号废止指定预裁定")
     p_ab.add_argument("--db", type=Path, required=True, help="SQLite WAL 路径")
     p_ab.add_argument("--ruling-id", required=True, help="待废止预裁定编号")
@@ -221,6 +242,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "degraded":
         _emit_json(run_degraded_command(args.db, sample_dir))
+        return 0
+    if args.command == "conflict-caliber":
+        _emit_json(run_conflict_caliber_command(args.db, sample_dir))
         return 0
     if args.command == "abolish":
         res = run_abolish_command(args, sample_dir)
